@@ -80,8 +80,6 @@ push_img_on_dockerhub:
   script:
     - docker build --pull --build-arg ANSIBLE_VERSION=${ANSIBLE_VERSION} -t "${DOCKERHUB_TAG}:${ANSIBLE_VERSION}" .
     - docker push "${DOCKERHUB_TAG}:${ANSIBLE_VERSION}"
-    - docker tag "${DOCKERHUB_TAG}:${ANSIBLE_VERSION}" "${DOCKERHUB_TAG}:latest"
-    - docker push "${DOCKERHUB_TAG}:latest"
 
 push_src_on_github:
   stage: push

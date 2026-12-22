@@ -1,4 +1,4 @@
-# Main runner: every playbook works with this ansible-core version
+# Previous main runner: every playbook works with this ansible-core version
 FROM python:3.11-slim-trixie
 LABEL maintainer="lotusnoir"
 

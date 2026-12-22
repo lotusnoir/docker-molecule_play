@@ -7,9 +7,9 @@ It holds ansible-core, Molecule with its Docker driver, the linters and the Ansi
 
 | Image tag | ansible-core | Python | Use |
 | --- | --- | --- | --- |
-| `2.15.13` | 2.15.13 | 3.9 | Old targets: EL8, Ubuntu 18, Debian 10 |
-| `2.18.13`, `latest` | 2.18.13 | 3.11 | Main version |
-| `2.22.1` | 2.22.1 | 3.13 | Latest version, to be tested |
+| `2.15.13` | 2.15.13 | 3.9 | Old targets: EL8, Ubuntu 18 and 20, Debian 9 and 10 |
+| `2.18.13` | 2.18.13 | 3.11 | Previous main version |
+| `2.22.1`, `latest` | 2.22.1 | 3.13 | Default version |
 
 ## Build
 
