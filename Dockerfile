@@ -1,38 +1,35 @@
+# Main runner: every playbook works with this ansible-core version
 FROM python:3.11-slim-trixie
 LABEL maintainer="lotusnoir"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ENV PIP_ROOT_USER_ACTION=ignore
-ENV SSL_CERT_DIR=/etc/ssl/certs
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore \
+    SSL_CERT_DIR=/etc/ssl/certs
 
-### repos
-RUN apt-get update -y && apt-get install -y --no-install-recommends curl gpg \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+### System packages (Docker client only: the daemon is the one of the CI runner)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && curl -fsSL https://download.docker.com/linux/debian/gpg -o /usr/share/keyrings/docker.asc \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" \
+        > /etc/apt/sources.list.d/docker.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends docker-ce-cli git openssh-client rsync wget \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg \
-    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian trixie stable" \
-        > /etc/apt/sources.list.d/docker.list
+### Ansible, Molecule and linters
+ARG ANSIBLE_VERSION=2.18.13
+COPY requirements.txt requirements.yml /tmp/
+RUN pip install "ansible-core==${ANSIBLE_VERSION}" -r /tmp/requirements.txt
 
-### apt requirements
-RUN apt-get update -y \
-    && apt-get install -y --no-install-recommends \
-        git apt-transport-https ca-certificates libssl-dev gnupg-agent lsb-release \
-        docker-ce docker-ce-cli containerd.io python3-setuptools python3-netaddr wget \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+### Ansible collections
+RUN ansible-galaxy collection install -r /tmp/requirements.yml
 
-### pip, goss
-ENV GOSS_VERSION=0.4.9
-ENV GOSS_SHA256="87dd36cfa1b8b50554e6e2ca29168272e26755b19ba5438341f7c66b36decc19"
-RUN /usr/local/bin/python -m pip install --no-cache --disable-pip-version-check --upgrade pip \
-    && pip3 install --no-cache --disable-pip-version-check \
-        ansible-core==2.18.11 ansible-lint molecule molecule-docker jmespath flake8 yamllint passlib \
-    && wget -q -O /usr/local/bin/goss \
-        https://github.com/aelsabbahy/goss/releases/download/v${GOSS_VERSION}/goss-linux-amd64 \
-    && echo "${GOSS_SHA256}  /usr/local/bin/goss" | sha256sum -c - \
-    && chmod +x /usr/local/bin/goss
-
-RUN update-ca-certificates --fresh
-
-### galaxy collections (pinned in requirements.yml)
-RUN ansible-galaxy collection install ansible.netcommon ansible.posix ansible.utils ansible.windows codeaffen.phpipam community.docker community.general community.hashi_vault community.mysql community.vmware community.windows community.crypto community.libvirt confluent.platform crowdstrike.falcon devsec.hardening freeipa.ansible_freeipa grafana.grafana junipernetworks.junos prometheus.prometheus redpanda.cluster vmware.vmware fortinet.fortimanager gluster.gluster netbox.netbox community.postgresql
+### Molecule Docker driver: poll every second instead of 5 (3 waits per test), and leave no volume behind
+# hadolint ignore=DL3003
+RUN cd "$(python -c 'import molecule_docker as m; print(m.__path__[0])')/playbooks" \
+    && sed -i 's/^\( *\)retries: 300$/\1retries: 1500\n\1delay: 1/' create.yml destroy.yml \
+    && sed -i 's/keep_volumes | default(true)/keep_volumes | default(false)/' destroy.yml \
+    && grep -q 'delay: 1$' create.yml && grep -q 'delay: 1$' destroy.yml && grep -q 'default(false)' destroy.yml

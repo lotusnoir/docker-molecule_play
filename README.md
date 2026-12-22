@@ -1,18 +1,37 @@
-<!-- markdownlint-disable MD013 -->
+# Molecule runner: ansible-core 2.18.13
 
-# Docker Image to test molecule playbooks
+Image used by the CI to run the Molecule tests of the Ansible roles.
+It holds ansible-core, Molecule with its Docker driver, the linters and the Ansible collections.
 
-This docker image contains molecule / docker and all necessary package to run molecule test.
+## Available versions
 
-- docker build -t test-build-moleculeplay .
-- docker stop test-moleculeplay && docker rm test-moleculeplay
-- docker run -d --name=test-moleculeplay --privileged --volume=/sys/fs/cgroup:/sys/fs/cgroup:ro test-build-moleculeplay
-- docker exec test-moleculeplay systemctl --version
-- docker exec test-moleculeplay goss --version
-- docker stop test-moleculeplay && docker rm test-moleculeplay
+| Image tag | ansible-core | Python | Use |
+| --- | --- | --- | --- |
+| `2.15.13` | 2.15.13 | 3.9 | Old targets: EL8, Ubuntu 18, Debian 10 |
+| `2.18.13`, `latest` | 2.18.13 | 3.11 | Main version |
+| `2.22.1` | 2.22.1 | 3.13 | Latest version, to be tested |
 
-### Matrix version
+## Build
 
-python:3.11-slim-trixie - ansible-core==2.18.11 > latest
-python:3.10-slim-trixie - ansible-core==2.17.14
-python:3.9-slim-trixie - ansible-core==2.15.13
+```shell
+docker build -t lotusnoir/molecule_play:2.18.13 .
+```
+
+## Test a role
+
+Run it from the directory of the role:
+
+```shell
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$PWD/..:/roles" -w "/roles/$(basename "$PWD")" \
+  -e ANSIBLE_ROLES_PATH=/roles \
+  lotusnoir/molecule_play:2.18.13 molecule test -s debian13
+```
+
+## Change a version
+
+- `Dockerfile`: `ANSIBLE_VERSION`, and the Python version of the base image
+- `.gitlab-ci.yml`: `ANSIBLE_VERSION`, used as image tag
+- `requirements.txt`: Molecule and the linters
+- `requirements.yml`: Ansible collections
