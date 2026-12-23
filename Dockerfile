@@ -27,9 +27,13 @@ RUN pip install "ansible-core==${ANSIBLE_VERSION}" -r /tmp/requirements.txt
 ### Ansible collections
 RUN ansible-galaxy collection install -r /tmp/requirements.yml
 
-### Molecule Docker driver: poll every second instead of 5 (3 waits per test), and leave no volume behind
+### Molecule Docker driver: create and delete the instances directly, without async jobs to poll (about 15 seconds per test),
+### skip the search of a Dockerfile for the ready to use images, and leave no volume behind
 # hadolint ignore=DL3003
 RUN cd "$(python -c 'import molecule_docker as m; print(m.__path__[0])')/playbooks" \
-    && sed -i 's/^\( *\)retries: 300$/\1retries: 1500\n\1delay: 1/' create.yml destroy.yml \
+    && sed -i -e '/^ *async: 7200$/d' -e '/^ *poll: 0$/d' -e '/- name: Wait for instance(s)/,/^$/d' create.yml destroy.yml \
+    && sed -i 's/^\( *\)register: dockerfile_stats$/&\n\1when: not item.pre_build_image | default(false)/' create.yml \
     && sed -i 's/keep_volumes | default(true)/keep_volumes | default(false)/' destroy.yml \
-    && grep -q 'delay: 1$' create.yml && grep -q 'delay: 1$' destroy.yml && grep -q 'default(false)' destroy.yml
+    && ! grep -Eq 'async_status|async: |poll: ' create.yml destroy.yml \
+    && grep -A1 'register: dockerfile_stats' create.yml | grep -q 'when: ' \
+    && grep -q 'keep_volumes | default(false)' destroy.yml
