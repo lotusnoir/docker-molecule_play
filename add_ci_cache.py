@@ -27,7 +27,8 @@ TASK = r'''
         docker exec -i {{ item.name | quote }} sh -e <<'EOT'
         if command -v update-ca-certificates > /dev/null; then
           mv /ci-cache.crt /usr/local/share/ca-certificates/ci-cache.crt
-          update-ca-certificates > /dev/null 2>&1
+          # Not in /tmp: systemd empties it while the instance starts
+          TMPDIR=/var/cache update-ca-certificates > /dev/null
         elif command -v update-ca-trust > /dev/null; then
           mv /ci-cache.crt /etc/pki/ca-trust/source/anchors/ci-cache.crt
           update-ca-trust
