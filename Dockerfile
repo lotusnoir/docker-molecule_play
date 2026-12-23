@@ -37,3 +37,7 @@ RUN cd "$(python -c 'import molecule_docker as m; print(m.__path__[0])')/playboo
     && ! grep -Eq 'async_status|async: |poll: ' create.yml destroy.yml \
     && grep -A1 'register: dockerfile_stats' create.yml | grep -q 'when: ' \
     && grep -q 'keep_volumes | default(false)' destroy.yml
+
+### Molecule Docker driver: use the download cache of the CI runners, when there is one
+COPY add_ci_cache.py /tmp/
+RUN python /tmp/add_ci_cache.py

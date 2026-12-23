@@ -29,6 +29,16 @@ docker run --rm \
   lotusnoir/molecule_play:2.18.13 molecule test -s debian13
 ```
 
+## Download cache
+
+On the CI runners, the test containers download through a cache (squid), so a file is downloaded from the internet only once.
+The runner gives two things to its jobs:
+
+- `CI_CACHE_PROXY`: address of the cache, for example `http://cache.example.com:3128`
+- `/etc/ci-cache/ca.crt`: certificate of the cache, trusted by the test containers only
+
+Without them, or when the cache does not answer, the tests download directly.
+
 ## Change a version
 
 - `Dockerfile`: `ANSIBLE_VERSION`, and the Python version of the base image
